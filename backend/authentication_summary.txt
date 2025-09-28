@@ -1,0 +1,10 @@
+Face Authentication Summary
+========================
+
+Received embedding: 128 dimensions
+Processed 20 drivers
+Threshold: 0.1
+Best similarity found: 0.0
+Result: No matching driver found
+
+All embeddings saved to individual files for comparison.
