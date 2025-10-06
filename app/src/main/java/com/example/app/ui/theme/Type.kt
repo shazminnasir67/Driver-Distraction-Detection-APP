@@ -15,7 +15,8 @@ val InstrumentalSans = FontFamily(
 )
 
 val Inter = FontFamily(
-    Font(R.font.inter_18pt_regular, FontWeight.Normal),
+
+    Font(R.font.inter_18pt_light, FontWeight.Light),Font(R.font.inter_18pt_regular, FontWeight.Normal),
     Font(R.font.inter_18pt_medium, FontWeight.Medium),
     Font(R.font.inter_18pt_bold, FontWeight.Bold)
 )

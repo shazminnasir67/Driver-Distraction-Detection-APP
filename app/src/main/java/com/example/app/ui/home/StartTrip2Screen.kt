@@ -109,7 +109,7 @@ fun StartTrip2Screen(
                 ),
                 PreconditionStatus(
                     title = "Battery Level",
-                    isEnabled = getBatteryLevel(context) >= 40,
+                    isEnabled = getBatteryLevel(context) >= 20,
 //                    description = "${getBatteryLevel(context)}%",
                     expandedText = "Maintain at least 40% battery level to ensure continuous monitoring throughout your trip."
                 ),
@@ -125,7 +125,7 @@ fun StartTrip2Screen(
     // Request location permissions on first launch
     LaunchedEffect(Unit) {
         // Small delay to ensure UI is ready
-        delay(500)
+        delay(200)
         
         println("LaunchedEffect triggered")
         println("hasLocationPermission: $hasLocationPermission")
@@ -148,6 +148,14 @@ fun StartTrip2Screen(
     
     val allPreconditionsMet = preconditions.all { it.isEnabled }
     val haptic = LocalHapticFeedback.current
+    
+    // Auto-navigate to TripLocationScreen after 5 seconds if all conditions are met
+    LaunchedEffect(allPreconditionsMet) {
+        if (allPreconditionsMet) {
+            delay(5000) // 5 second delay
+            onStartTripClick()
+        }
+    }
     
     // Premium gradient background with depth
     val backgroundBrush = Brush.verticalGradient(
@@ -233,19 +241,8 @@ fun StartTrip2Screen(
                 }
                 Spacer(modifier = Modifier.height(24.dp))
             }
-        
-            // Premium Floating Status Card
-            item {
-                PremiumStatusCard(
-                    allPreconditionsMet = allPreconditionsMet,
-                    onStartTripClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onStartTripClick()
-                    }
-                )
-                Spacer(modifier = Modifier.height(32.dp))
-            }
-        
+            
+
             // Premium Preconditions Header
             item {
                 PremiumSectionHeader(
@@ -408,123 +405,6 @@ private fun getBatteryLevel(context: Context): Int {
 }
 
 // ========== PREMIUM 2025 UI COMPONENTS ==========
-
-
-@Composable
-private fun PremiumStatusCard(
-    allPreconditionsMet: Boolean,
-    onStartTripClick: () -> Unit
-) {
-    val animatedScale by animateFloatAsState(
-        targetValue = if (allPreconditionsMet) 1.0f else 0.98f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-        label = "scale"
-    )
-    
-    val cardGradient = Brush.verticalGradient(
-        colors = listOf(
-            Color(0xFF2A2A2A),
-            Color(0xFF1A1A1A),
-            Color(0xFF0F0F0F)
-        )
-    )
-    
-    Box(
-        modifier = Modifier
-            .padding(horizontal = 20.dp)
-            .fillMaxWidth()
-            .scale(animatedScale)
-//            .shadow(
-//                elevation = 24.dp,
-//                spotColor = if (allPreconditionsMet) PrimaryNeon else Color.Transparent,
-//                ambientColor = if (allPreconditionsMet) PrimaryNeon else Color.Transparent,
-//                shape = RoundedCornerShape(28.dp)
-//            )
-            .clip(RoundedCornerShape(28.dp))
-            .background(cardGradient)
-            .then(
-                Modifier.border(
-                    2.dp,
-                    Color(0xFF666666),
-                    RoundedCornerShape(28.dp)
-                )
-
-            )
-            .padding(24.dp)
-    ) {
-         Column(
-             horizontalAlignment = Alignment.CenterHorizontally
-         ) {
-            
-            Text(
-                text = if (allPreconditionsMet) "Ready for Takeoff" else "System Check Required",
-                color = Color.White,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center
-            )
-            
-            Spacer(modifier = Modifier.height(8.dp))
-            
-            Text(
-                text = if (allPreconditionsMet) 
-                    "All systems are optimal for your journey" 
-                else 
-                    "Please resolve the issues below to continue",
-                color = Color(0xFFB0B0B0),
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
-                lineHeight = 20.sp
-            )
-            
-            Spacer(modifier = Modifier.height(54.dp))
-            
-            // Premium CTA Button
-            Surface(
-                color = if (allPreconditionsMet) PrimaryNeon else Color(0xFF444444),
-                shape = RoundedCornerShape(50.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(46.dp)
-                    .shadow(
-                        elevation = if (allPreconditionsMet) 16.dp else 0.dp,
-                        spotColor = PrimaryNeon,
-                        shape = RoundedCornerShape(50.dp)
-                    )
-                    .clickable(enabled = allPreconditionsMet) { 
-                        if (allPreconditionsMet) onStartTripClick() 
-                    }
-            ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically
-                    )
-
-                    {
-                        Text(
-                            text = if (allPreconditionsMet) "Begin Journey" else "System Check Pending",
-                            color = if (allPreconditionsMet) Color.Black else Color(0xFF888888),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        if (allPreconditionsMet) {
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "→",
-                                color = Color.Black,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun PremiumSectionHeader(

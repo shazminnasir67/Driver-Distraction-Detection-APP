@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,6 +50,12 @@ import com.example.app.ui.profile.PersonalInfoScreen
 import com.example.app.ui.profile.SettingsScreen
 import com.example.app.ui.profile.HelpCenterScreen
 import com.example.app.ui.profile.PrivacyPolicyScreen
+import com.example.app.ui.trip.TripLocationScreen
+import com.example.app.ui.trip.TripConfirmationScreen
+import com.example.app.ui.trip.TripArrivingScreen
+import com.example.app.ui.trip.RoutingService
+import org.osmdroid.util.GeoPoint
+import kotlinx.coroutines.launch
 
 @Composable
 fun HomeRoot() {
@@ -57,6 +64,22 @@ fun HomeRoot() {
     val showLogoutDialog = remember { mutableStateOf(false) }
     val showStartTripScreen = remember { mutableStateOf(false) }
     val showStartTrip2Screen = remember { mutableStateOf(false) }
+    val showTripLocationScreen = remember { mutableStateOf(false) }
+    val showTripConfirmationScreen = remember { mutableStateOf(false) }
+    val showTripArrivingScreen = remember { mutableStateOf(false) }
+    
+    val scope = rememberCoroutineScope()
+    val routingService = remember { RoutingService() }
+    
+    // Trip data
+    val tripSourceLocation = remember { mutableStateOf("") }
+    val tripDestinationLocation = remember { mutableStateOf("") }
+    val tripVehicleType = remember { mutableStateOf(com.example.app.ui.trip.VehicleType.CAR) }
+    
+    // Location data for arriving screen
+    val tripSourceGeoPoint = remember { mutableStateOf<GeoPoint?>(null) }
+    val tripDestinationGeoPoint = remember { mutableStateOf<GeoPoint?>(null) }
+    val currentLocation = remember { mutableStateOf<GeoPoint?>(null) }
 
     Box(
         modifier = Modifier
@@ -67,16 +90,89 @@ fun HomeRoot() {
             "home" -> {
                 when (selected.value) {
                     BottomTab.HOME -> {
-                        if (showStartTrip2Screen.value) {
+                        if (showTripArrivingScreen.value) {
+                            TripArrivingScreen(
+                                sourceLocation = tripSourceLocation.value,
+                                destinationLocation = tripDestinationLocation.value,
+                                currentLocation = currentLocation.value,
+                                destinationGeoPoint = tripDestinationGeoPoint.value,
+                                onBackClick = {
+                                    showTripArrivingScreen.value = false
+                                    showTripConfirmationScreen.value = true
+                                },
+                                onEndTrip = {
+                                    showTripArrivingScreen.value = false
+                                    // Navigate back to home
+                                }
+                            )
+                        } else if (showTripConfirmationScreen.value) {
+                            TripConfirmationScreen(
+                                sourceLocation = tripSourceLocation.value,
+                                destinationLocation = tripDestinationLocation.value,
+                                vehicleType = tripVehicleType.value,
+                                onBackClick = {
+                                    showTripConfirmationScreen.value = false
+                                    showTripLocationScreen.value = true
+                                },
+                                onEditTripClick = {
+                                    showTripConfirmationScreen.value = false
+                                    showTripLocationScreen.value = true
+                                },
+                                onConfirmTripClick = {
+                                    // Start actual trip monitoring and resolve coordinates
+                                    scope.launch {
+                                        try {
+                                            // Get coordinates for both locations
+                                            val sourceResults = routingService.searchLocationInPakistan(tripSourceLocation.value)
+                                            val destResults = routingService.searchLocationInPakistan(tripDestinationLocation.value)
+                                            
+                                            if (sourceResults.isNotEmpty()) {
+                                                tripSourceGeoPoint.value = GeoPoint(sourceResults[0].latitude, sourceResults[0].longitude)
+                                                // Use source as current location for demo (in real app, use GPS)
+                                                currentLocation.value = GeoPoint(sourceResults[0].latitude, sourceResults[0].longitude)
+                                            }
+                                            
+                                            if (destResults.isNotEmpty()) {
+                                                tripDestinationGeoPoint.value = GeoPoint(destResults[0].latitude, destResults[0].longitude)
+                                            }
+                                        } catch (e: Exception) {
+                                            // Handle error - could show toast or fallback
+                                            println("Error resolving coordinates: ${e.message}")
+                                        }
+                                    }
+                                    
+                                    showTripConfirmationScreen.value = false
+                                    showTripArrivingScreen.value = true
+                                }
+                            )
+                        } else if (showTripLocationScreen.value) {
+                            TripLocationScreen(
+                                initialSourceLocation = tripSourceLocation.value,
+                                initialDestinationLocation = tripDestinationLocation.value,
+                                initialVehicleType = tripVehicleType.value,
+                                onBackClick = {
+                                    showTripLocationScreen.value = false
+                                    showStartTrip2Screen.value = true
+                                },
+                                onStartTripClick = { source, destination, vehicle ->
+                                    // Update the trip data
+                                    tripSourceLocation.value = source
+                                    tripDestinationLocation.value = destination
+                                    tripVehicleType.value = vehicle
+                                    
+                                    showTripLocationScreen.value = false
+                                    showTripConfirmationScreen.value = true
+                                }
+                            )
+                        } else if (showStartTrip2Screen.value) {
                             StartTrip2Screen(
                                 onBackClick = { 
                                     showStartTrip2Screen.value = false
                                     showStartTripScreen.value = true
                                 },
                                 onStartTripClick = { 
-                                    // Handle actual trip start - could navigate to trip screen
                                     showStartTrip2Screen.value = false
-                                    showStartTripScreen.value = false
+                                    showTripLocationScreen.value = true
                                 }
                             )
                         } else if (showStartTripScreen.value) {
@@ -139,7 +235,7 @@ fun HomeRoot() {
         }
 
         // Shadow overlay behind navigation bar
-        if (currentScreen.value == "home" && !showLogoutDialog.value && !showStartTripScreen.value && !showStartTrip2Screen.value) {
+        if (currentScreen.value == "home" && !showLogoutDialog.value && !showStartTripScreen.value && !showStartTrip2Screen.value && !showTripLocationScreen.value && !showTripConfirmationScreen.value && !showTripArrivingScreen.value) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -158,7 +254,7 @@ fun HomeRoot() {
         }
         
         // Only show bottom navigation on home screen and when not showing logout dialog or start trip screen
-        if (currentScreen.value == "home" && !showLogoutDialog.value && !showStartTripScreen.value && !showStartTrip2Screen.value) {
+        if (currentScreen.value == "home" && !showLogoutDialog.value && !showStartTripScreen.value && !showStartTrip2Screen.value && !showTripLocationScreen.value && !showTripConfirmationScreen.value && !showTripArrivingScreen.value) {
             BottomBar(
                 selected = selected.value,
                 onSelect = { tab ->
